@@ -1,8 +1,10 @@
 -- ==========================================================
--- SCRIPT REDTH - PARTE 1: CORE, TEXTURA Y JUMPSCARE
+-- SCRIPT REDTH - PARTE 1: CORE, TEXTURA Y JUMPSCARE CON CUTSCENE
 -- ==========================================================
 local Players = game:GetService("Players")
 local CollectionService = game:GetService("CollectionService")
+local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
 local localPlayer = Players.LocalPlayer
 
 -- Nueva textura e ID asignados
@@ -10,12 +12,120 @@ local TEXTURA_ID = "rbxassetid://86618534558851"
 local AUDIO_JUMPSCARE = "rbxassetid://87799694751890"
 local TAMANO_ENTIDAD = Vector3.new(12, 12, 0.2)
 
+-- Configuración de la Cutscene de Muerte
+local imagenesMuerte = {
+	"rbxassetid://114297442521143",
+	"rbxassetid://140307342234836",
+	"rbxassetid://109463796236234",
+	"rbxassetid://123272529113706",
+	"rbxassetid://75339482580799",
+	"rbxassetid://79195444312238",
+	"rbxassetid://99437466259541",
+	"rbxassetid://82846097797262",
+	"rbxassetid://135375948659142",
+	"rbxassetid://132424274886104",
+	"rbxassetid://135177894319680",
+	"rbxassetid://128474841804390",
+	"rbxassetid://95351989640094"
+}
+
+local dialogosMuerte = {
+	"¿Porque Moriste?",
+	"Ohh..",
+	"Esa Cosa..",
+	"Es Redth",
+	"Se Anuncia Iluminando La Habitación De Rojo",
+	"Es Hermano De Depth",
+	"Ten Más Cuidado La Próxima Vez",
+	"Nos Vemos Pronto",
+	"Adiós!"
+}
+
+local function ejecutarCinematicaMuerte()
+	task.wait(4)
+
+	local sonido = Instance.new("Sound")
+	sonido.SoundId = "rbxassetid://1837237884"
+	sonido.Parent = SoundService
+	sonido:Play()
+
+	local Guipantalla = Instance.new("ScreenGui")
+	Guipantalla.Name = "CinematicaMuerte"
+	Guipantalla.ResetOnSpawn = false
+	Guipantalla.IgnoreGuiInset = true
+	Guipantalla.DisplayOrder = 999
+	Guipantalla.Parent = localPlayer:WaitForChild("PlayerGui")
+
+	local fondo = Instance.new("Frame")
+	fondo.Size = UDim2.new(1, 0, 1, 0)
+	fondo.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+	fondo.BackgroundTransparency = 0
+	fondo.Parent = Guipantalla
+
+	local etiquetaImagen = Instance.new("ImageLabel")
+	etiquetaImagen.Size = UDim2.new(0.65, 0, 0.65, 0)
+	etiquetaImagen.Position = UDim2.new(0.5, 0, 0.45, 0)
+	etiquetaImagen.AnchorPoint = Vector2.new(0.5, 0.5)
+	etiquetaImagen.BackgroundTransparency = 1
+	etiquetaImagen.ScaleType = Enum.ScaleType.Fit
+	etiquetaImagen.ZIndex = 1
+	etiquetaImagen.Parent = fondo
+
+	local textoDialogo = Instance.new("TextLabel")
+	textoDialogo.Size = UDim2.new(0.9, 0, 0.15, 0)
+	textoDialogo.Position = UDim2.new(0.5, 0, 0.85, 0)
+	textoDialogo.AnchorPoint = Vector2.new(0.5, 0.5)
+	textoDialogo.BackgroundTransparency = 1
+	textoDialogo.TextColor3 = Color3.fromRGB(225, 180, 20)
+	textoDialogo.TextStrokeTransparency = 0
+	textoDialogo.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	textoDialogo.TextScaled = true
+	textoDialogo.Font = Enum.Font.FredokaOne
+	textoDialogo.ZIndex = 10
+	textoDialogo.Text = ""
+	textoDialogo.Parent = fondo
+
+	local dialogoTerminado = false
+
+	task.spawn(function()
+		for _, texto in ipairs(dialogosMuerte) do
+			textoDialogo.Text = texto
+			task.wait(3)
+		end
+		
+		dialogoTerminado = true
+		textoDialogo.Text = ""
+		
+		TweenService:Create(sonido, TweenInfo.new(1.5), {Volume = 0}):Play()
+		etiquetaImagen.Visible = false
+		task.wait(1)
+
+		local transicion = TweenService:Create(fondo, TweenInfo.new(2), {BackgroundTransparency = 1})
+		transicion:Play()
+		transicion.Completed:Wait()
+
+		sonido:Destroy()
+		Guipantalla:Destroy()
+	end)
+
+	task.spawn(function()
+		while not dialogoTerminado do
+			for _, idImagen in ipairs(imagenesMuerte) do
+				if dialogoTerminado then break end
+				etiquetaImagen.Image = idImagen
+				for repeticion = 1, 2 do
+					task.wait(0.05)
+				end
+			end
+		end
+	end)
+end
+
 local currentRooms = workspace:FindFirstChild("CurrentRooms")
 if not currentRooms then
     error("¡Error! No se encontró 'CurrentRooms'.")
 end
 
--- Nombre de la entidad actualizado a Redth
 local entidadPrevia = workspace:FindFirstChild("IA_Rush_Redth")
 if entidadPrevia then entidadPrevia:Destroy() end
 
@@ -114,7 +224,8 @@ local function escanearSeguridadArmario(personaje)
 	return false
 end
 
--- Escaneo de ataque con sonido de jumpscare
+-- Escaneo de ataque con sonido de jumpscare y cinematica de muerte
+local yaAtaco = false
 task.spawn(function()
 	while task.wait(0.03) do
 		if not entidad or not entidad.Parent then break end
@@ -126,6 +237,9 @@ task.spawn(function()
 				if escanearSeguridadArmario(personaje) then
 					-- Escondido seguro
 				else
+					if yaAtaco then continue end
+					yaAtaco = true
+					
 					localPlayer:SetAttribute("AsesinadoPorRedth", true)
 					
 					-- Jumpscare Audio
@@ -136,8 +250,10 @@ task.spawn(function()
 					jumpscareSound.Parent = pGui
 					jumpscareSound:Play()
 					
-					task.wait(0.01)
 					hum.Health = 0
+					
+					-- Se dispara la cinemática tras eliminar al jugador
+					task.spawn(ejecutarCinematicaMuerte)
 				end
 			end
 		end
@@ -237,7 +353,7 @@ task.spawn(function()
     while entidad and entidad.Parent do task.wait(0.2) end
     if conexionTemblor then conexionTemblor:Disconnect() end
 end)
-           -- ==========================================================
+-- ==========================================================
 -- SCRIPT REDTH - PARTE 3: OLEADAS, LUZ ROJA Y AUDIOS
 -- ==========================================================
 local Players = game:GetService("Players")
@@ -434,4 +550,3 @@ task.spawn(function()
     _G.B35_Shared = nil
     print("[SISTEMA] Redth completó todas las pasadas.")
 end)
-                       
