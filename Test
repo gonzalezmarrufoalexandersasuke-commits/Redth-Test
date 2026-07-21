@@ -400,7 +400,7 @@ local function iluminarHabitacionJugadorRojo()
     if salaActual then
         task.spawn(function()
             -- Parpadeo en color rojo
-            for p = 1, 6 do
+            for p = 1, 2 do
                 for _, objeto in ipairs(salaActual:GetDescendants()) do
                     if objeto:IsA("Light") or objeto:IsA("PointLight") or objeto:IsA("SpotLight") or objeto:IsA("SurfaceLight") then
                         objeto.Enabled = (p % 2 == 1)
